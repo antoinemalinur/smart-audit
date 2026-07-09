@@ -48,6 +48,23 @@ class SpringSecurityAuditActorResolverTest {
     }
 
     @Test
+    void userTokenWithMailClaim_resolvesMailAsUser() {
+        // some IdPs use "mail" instead of "email"
+        authenticate(jwtAuth(Map.of("mail", "alice@example.com", "azp", "web-client")));
+
+        assertThat(resolver.resolve())
+                .isEqualTo(new AuditActor("alice@example.com", AuditActorType.USER));
+    }
+
+    @Test
+    void userTokenWithBothEmailAndMailClaims_prefersEmail() {
+        authenticate(jwtAuth(Map.of("email", "alice@example.com", "mail", "alice@other.com")));
+
+        assertThat(resolver.resolve())
+                .isEqualTo(new AuditActor("alice@example.com", AuditActorType.USER));
+    }
+
+    @Test
     void clientCredentialsToken_resolvesClientId() {
         authenticate(jwtAuth(Map.of("client_id", "billing-service", "sub", "billing-service")));
 

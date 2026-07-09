@@ -17,8 +17,9 @@ import java.util.Map;
  *
  * <ol>
  *   <li>No authentication, unauthenticated, or anonymous → {@code null}.</li>
- *   <li>Token carries an {@code email} claim (user / implicit-flow token) →
- *       {@link AuditActorType#USER} with the email as id.</li>
+ *   <li>Token carries an {@code email} or {@code mail} claim (user /
+ *       implicit-flow token) → {@link AuditActorType#USER} with the email
+ *       as id.</li>
  *   <li>Otherwise a {@code client_id}, {@code azp} or {@code cid} claim
  *       (client-credentials token) → {@link AuditActorType#CLIENT} with the
  *       client id as id.</li>
@@ -34,7 +35,7 @@ import java.util.Map;
  */
 public class SpringSecurityAuditActorResolver implements AuditActorResolver {
 
-    private static final String EMAIL_CLAIM = "email";
+    private static final String[] EMAIL_CLAIMS = {"email", "mail"};
     private static final String[] CLIENT_ID_CLAIMS = {"client_id", "azp", "cid"};
 
     private static final boolean RESOURCE_SERVER_PRESENT = ClassUtils.isPresent(
@@ -67,8 +68,10 @@ public class SpringSecurityAuditActorResolver implements AuditActorResolver {
     }
 
     private static AuditActor fromClaims(Map<String, Object> claims) {
-        if (claims.get(EMAIL_CLAIM) instanceof String email && !email.isBlank()) {
-            return new AuditActor(email, AuditActorType.USER);
+        for (String claim : EMAIL_CLAIMS) {
+            if (claims.get(claim) instanceof String email && !email.isBlank()) {
+                return new AuditActor(email, AuditActorType.USER);
+            }
         }
         for (String claim : CLIENT_ID_CLAIMS) {
             if (claims.get(claim) instanceof String clientId && !clientId.isBlank()) {
