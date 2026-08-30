@@ -70,6 +70,12 @@ export MAVEN_GPG_PASSPHRASE="<your gpg passphrase, or empty string if you used %
 The `pom.xml` release profile calls gpg with `--pinentry-mode loopback`,
 which picks up `MAVEN_GPG_PASSPHRASE` from the environment.
 
+### 0.4 NVD data source for the security gate
+
+The release profile runs OWASP Dependency-Check before signing or publishing.
+It uses Dependency-Check's daily NVD 2.0 data-feed mirror, so no NVD API key is
+required and CI is not exposed to the public API rate limit.
+
 ## 1. Pre-flight
 
 ```bash
@@ -80,9 +86,12 @@ git pull --ff-only
 
 # Everything builds, tests pass, jar/sources/javadoc produced
 mvn clean verify
+
+# CVE database is current and no CVSS >= 7.0 finding remains
+mvn -Psecurity-audit clean verify
 ```
 
-Expected: `BUILD SUCCESS` with 25+ tests passing and these artifacts in
+Expected: `BUILD SUCCESS` with 47+ tests passing and these artifacts in
 `target/`:
 
 - `smart-audit-<version>.jar`
@@ -91,52 +100,54 @@ Expected: `BUILD SUCCESS` with 25+ tests passing and these artifacts in
 
 ## 2. Set the release version
 
-1. Decide the version (semver). First public release: `1.0.0`.
+1. Decide the version (semver). Spring Boot 4 release: `2.0.0`.
 2. Set it in `pom.xml`:
    ```bash
-   mvn versions:set -DnewVersion=1.0.0 -DgenerateBackupPoms=false
+   mvn versions:set -DnewVersion=2.0.0 -DgenerateBackupPoms=false
    ```
 3. Commit:
    ```bash
    git add pom.xml
-   git commit -m "release: 1.0.0"
+   git commit -m "release: 2.0.0"
    ```
 
-## 3. Sign and publish
+## 3. Push and validate main
 
 ```bash
-export CENTRAL_USERNAME="<token-username>"
-export CENTRAL_PASSWORD="<token-password>"
-export MAVEN_GPG_PASSPHRASE="<gpg-passphrase>"
-
-mvn -Prelease clean deploy
+git push origin main
 ```
 
-What this does (because of the `release` profile in `pom.xml`):
+Wait for the `CI` matrix and `Security audit` workflows to succeed. Do not
+create the release tag while either workflow is red.
 
-1. `maven-source-plugin` attaches the sources jar.
-2. `maven-javadoc-plugin` attaches the javadoc jar.
-3. `maven-gpg-plugin` signs every artifact (`*.asc`).
-4. `central-publishing-maven-plugin` uploads the deployment bundle to
+## 4. Tag to sign and publish
+
+```bash
+git tag -a v2.0.0 -m "smart-audit 2.0.0"
+git push origin v2.0.0
+```
+
+The tag is the only release trigger. The GitHub Actions workflow:
+
+1. verifies that `v2.0.0` matches the Maven project version;
+2. reruns the tests with Spring Boot 4.1.1;
+3. attaches the sources and Javadoc JARs;
+4. `dependency-check-maven` refreshes advisory data, writes HTML/JSON/SARIF
+   reports and stops the build for CVSS >= 7.0 or an analysis error.
+5. `maven-gpg-plugin` signs every artifact (`*.asc`);
+6. `central-publishing-maven-plugin` uploads the deployment bundle to
    Central and — because `autoPublish=true` + `waitUntil=published` —
    blocks until Sonatype confirms the release is live on
    <https://repo1.maven.org/maven2/io/github/antoinemalinur/smart-audit/>.
 
 Progress is visible at <https://central.sonatype.com/publishing/deployments>.
 
-## 4. Tag and push
-
-```bash
-git tag -a v1.0.0 -m "smart-audit 1.0.0"
-git push origin main --tags
-```
-
 ## 5. Bump to the next SNAPSHOT
 
 ```bash
-mvn versions:set -DnewVersion=1.1.0-SNAPSHOT -DgenerateBackupPoms=false
+mvn versions:set -DnewVersion=2.1.0-SNAPSHOT -DgenerateBackupPoms=false
 git add pom.xml
-git commit -m "chore: open 1.1.0-SNAPSHOT"
+git commit -m "chore: ouverture de 2.1.0-SNAPSHOT"
 git push
 ```
 
@@ -146,7 +157,7 @@ git push
 <dependency>
     <groupId>io.github.antoinemalinur</groupId>
     <artifactId>smart-audit</artifactId>
-    <version>1.0.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
@@ -161,11 +172,11 @@ First `mvn dependency:resolve` after publication should succeed without a
 |-------------------------|-------------------------------------------|------------------------------------------|
 | `CENTRAL_USERNAME`      | Sonatype Central → User Token             | `central-publishing-maven-plugin`        |
 | `CENTRAL_PASSWORD`      | Sonatype Central → User Token             | `central-publishing-maven-plugin`        |
+| `MAVEN_GPG_PRIVATE_KEY` | `gpg --armor --export-secret-keys <KEY_ID>` | `actions/setup-java`                    |
 | `MAVEN_GPG_PASSPHRASE`  | The passphrase you set on your GPG key    | `maven-gpg-plugin`                       |
-| GPG private key         | `gpg --export-secret-keys <KEY_ID>`       | `maven-gpg-plugin` (must be in keyring)  |
 
-For CI-based releases, add all four of these as encrypted repository
-secrets and expose them as environment variables in the release workflow.
+Add these four values as encrypted repository secrets. Dependency-Check does
+not require an additional secret because it uses the configured NVD mirror.
 
 ## Troubleshooting
 
@@ -174,6 +185,13 @@ secrets and expose them as environment variables in the release workflow.
 - **`gpg: signing failed: Inappropriate ioctl for device`**: ensure
   `GPG_TTY=$(tty)` is exported, or run `gpg --list-keys` once to bootstrap
   the agent.
+- **NVD mirror update fails**: retry after checking the
+  `DependencyCheck_Builder` mirror status; never disable `failOnError` for a
+  release. The first database import can take several minutes.
+- **A CVSS >= 7.0 finding blocks the release**: upgrade or remove the affected
+  dependency. Suppress only a demonstrated false positive in
+  `dependency-check-suppressions.xml`, with a component selector, advisory id,
+  justification, and an expiry within 90 days.
 - **Artifact stays in "VALIDATED" state forever on Central**: re-check that
   the POM exposes `name`, `description`, `url`, `licenses`, `developers`,
   `scm` — Central validation rejects bundles missing any of these.

@@ -1,13 +1,11 @@
 name: Release to Maven Central
 
-# Manual trigger only: releases are cut deliberately, never as a side effect
-# of a tag push (avoids duplicate publishes when a release was done locally).
+# Un seul déclencheur : le tag de version. Cela évite de republier une version
+# déjà envoyée manuellement, cause de l'échec historique de la release 1.0.0.
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (e.g. 1.0.0). Must match pom.xml.'
-        required: true
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: read
@@ -16,13 +14,14 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     environment: maven-central
+    timeout-minutes: 120
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -33,9 +32,29 @@ jobs:
           gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
+      - name: Verify requested version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          project_version="$(mvn -B --no-transfer-progress help:evaluate -Dexpression=project.version -q -DforceStdout)"
+          test "v$project_version" = "$RELEASE_TAG"
+
+      - name: Verify Spring Boot 4.1 compatibility
+        run: mvn -B --no-transfer-progress -Dspring-boot.version=4.1.1 clean verify
+
       - name: Build, sign and publish
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: mvn -B --no-transfer-progress -Prelease clean deploy
+
+      - name: Upload security audit reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: security-audit-${{ github.ref_name }}
+          path: target/dependency-check-report.*
+          if-no-files-found: warn
+          retention-days: 90

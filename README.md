@@ -15,10 +15,10 @@ rethrown unchanged.
 
 ## Requirements
 
-| Requirement  | Version          |
-|--------------|------------------|
-| Java         | 17+              |
-| Spring Boot  | 3.2+ (tested 3.4)|
+| smart-audit | Java | Spring Boot |
+|-------------|------|-------------|
+| 2.x         | 17+  | 4.0+ (tested with 4.0.8 and 4.1.1) |
+| 1.x         | 17+  | 3.2+ (tested with 3.4) |
 
 ## Install
 
@@ -28,14 +28,14 @@ rethrown unchanged.
 <dependency>
     <groupId>io.github.antoinemalinur</groupId>
     <artifactId>smart-audit</artifactId>
-    <version>1.0.0</version>
+    <version>2.0.0</version>
 </dependency>
 ```
 
 ### Gradle
 
 ```kotlin
-implementation("io.github.antoinemalinur:smart-audit:1.0.0")
+implementation("io.github.antoinemalinur:smart-audit:2.0.0")
 ```
 
 That is all the configuration required. On a Spring Boot application start-up
@@ -128,6 +128,22 @@ The event is dispatched to two sinks:
 
 > Exceptions thrown by sinks are swallowed so they can never affect the
 > business flow.
+
+## Dependency security
+
+The 2.x release process runs OWASP Dependency-Check against compile, runtime,
+and optional dependencies. Publication is blocked when a known vulnerability
+has a CVSS score of 7.0 or higher, or when the advisory data cannot be updated.
+Spring Security remains optional and the scanner itself is a build plugin: it
+is never added to an application's runtime dependency graph.
+
+This gate reflects advisories known when the scan runs. A vulnerability
+published later, or a differently configured third-party scanner, can still
+produce a new finding. Maintainers can reproduce the check with:
+
+```bash
+mvn -Psecurity-audit clean verify
+```
 
 ## Actor tracking — who made the call
 

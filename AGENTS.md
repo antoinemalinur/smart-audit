@@ -7,7 +7,7 @@ autoconfigure, Spring AOP, AspectJ and SLF4J.
 ## Stack
 
 - Java 17+ (compiled with `--release 17`), Maven
-- Spring Boot 3.4.x via `spring-boot-dependencies` BOM
+- Spring Boot 4.0.x via `spring-boot-dependencies` BOM; CI also tests 4.1.x
 - Spring AOP + AspectJ runtime weaving
 - SLF4J (default publisher logs via `com.smartaudit.Audit`)
 
@@ -27,6 +27,7 @@ autoconfigure, Spring AOP, AspectJ and SLF4J.
 ```bash
 mvn clean verify         # build + tests + sources + javadoc
 mvn test                 # tests only
+mvn -Psecurity-audit clean verify  # CVE audit, blocks at CVSS >= 7.0
 mvn -Prelease clean deploy   # publish to Maven Central (see RELEASE.md)
 ```
 

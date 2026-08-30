@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Registre des faux positifs OWASP Dependency-Check.
+
+  Toute future règle <suppress> doit :
+  - cibler un composant et un avis précis ;
+  - contenir une justification dans <notes> ;
+  - définir until="YYYY-MM-DDZ" dans les 90 jours à venir.
+
+  DependencyCheckSuppressionPolicyTest verrouille cette politique.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd
+                                  https://dependency-check.github.io/DependencyCheck/dependency-suppression.1.4.xsd"/>
