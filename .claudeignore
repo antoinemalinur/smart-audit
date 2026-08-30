@@ -1,0 +1,39 @@
+# Build output
+target/
+
+# Maven local repo cache (if symlinked)
+.m2/
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+
+# Git internals
+.git/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Test reports (generated output)
+target/surefire-reports/
+target/failsafe-reports/
+
+# Coverage reports
+target/site/
+target/jacoco/
+
+# Compiled classes (already excluded via target/)
+**/*.class
+
+# Archives
+**/*.jar
+**/*.war
+**/*.ear

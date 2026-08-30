@@ -38,3 +38,6 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Claude Code worktrees (copies de travail temporaires, jamais du contenu de projet)
+.claude/worktrees/
